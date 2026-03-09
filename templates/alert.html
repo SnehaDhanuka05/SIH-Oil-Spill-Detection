@@ -1,0 +1,271 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maritime Dashboard</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #34495e;
+            --accent-color: #3498db;
+            --background-color: #ecf0f1;
+            --text-color: #333;
+            --border-color: #bdc3c7;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+
+        .section {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            margin-bottom: 20px;
+
+        }
+
+        h2 {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px;
+            margin: 0;
+            font-size: 1.2em;
+        }
+
+        .content {
+            padding: 20px;
+            overflow-x: auto;
+
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: var(--secondary-color);
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .email-form input,
+        .email-form textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        .email-form button {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s ease;
+        }
+
+        .email-form button:hover {
+            background-color: #2980b9;
+        }
+
+        #sar-images-content {
+
+
+            gap: 20px;
+            transform: translateX(150px);
+        }
+        #sar-images-content img {
+            width:50%;
+            height:50%;
+            object-fit: cover;
+        }
+
+
+        .sar-image {
+           width:100%;
+           height:100%;
+           object-fit: contain;
+        }
+
+        @media (max-width: 768px) {
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="section" id="ship-info">
+            <h2>Ship Information</h2>
+            <div class="content">
+                <table id="ship-table">
+                    <tr>
+                        <th>MMSI</th>
+                        <th>Ship Name</th>
+                        <th>Location</th>
+                        <th>latitude</th>
+                        <th>longitude</th>
+                        <th>Status</th>
+                        <th>SOG</th>
+                        <th>Rate of Turn</th>
+                        <th>COG</th>
+                        <th>Message ID</th>
+                        <th>Navigation State</th>
+                        <th>Communication State</th>
+                        <th>Position Accuracy</th>
+                        <th>RAIM</th>
+                        <th>Repeat Indicator</th>
+                        <th>Spare</th>
+                        <th>Special Manoeuvre Indicator</th>
+                        <th>True Heading</th>
+                        <th>User ID</th>
+                        <th>Valid</th>
+                        <th>Time</th>
+                    </tr>
+                    <!-- Ship data will be inserted here -->
+                </table>
+            </div>
+        </div>
+
+        <div class="grid-container">
+            <div class="section" id="emergency-emails">
+                <h2>Emergency Emails</h2>
+                <div class="content">
+                    <form class="email-form" id="email-form">
+                        <input type="email" id="email-to" placeholder="To" required>
+                        <input type="text" id="email-subject" placeholder="Subject" required>
+                        <textarea id="email-body" rows="4" placeholder="Message" required></textarea>
+                        <button type="submit">Send Emergency Email</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="section" id="sar-images">
+                <h2>SAR Images</h2>
+                <div class="content" id="sar-images-content">
+                    <img src="{% static 'Imag1.jpeg' %}">
+                    <!-- SAR images will be inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    </div>
+    {{ PRList|json_script:"PR"}}
+    <script>
+        // Sample ship data
+        const ships = JSON.parse(
+            document.getElementById('PR').textContent
+        );
+        const s = ships[0];
+        console.log(s);
+
+        // Sample SAR image URLs
+
+
+        // Populate ship information
+        function populateShipTables() {
+            const table1 = document.getElementById('ship-table');
+
+
+            const row1 = table1.insertRow();
+            row1.innerHTML = `
+                <td>234567890</td>
+                <td>Test Dummy</td>
+                <td>GULF OF MEXICO</td>
+                <td>27.80</td>
+                <td>-90.00</td>
+                <td>0</td>
+                <td>10</td>
+                <td>${s.rate_of_turn}</td>
+                <td>${s.cog}</td>
+                <td>${s.message_id}</td>
+                <td>${s.navigational_status}</td>
+                <td>${s.communication_state}</td>
+                <td>${s.position_accuracy}</td>
+                <td>${s.raim}</td>
+                <td>${s.repeat_indicator}</td>
+                <td>${s.spare}</td>
+                <td>${s.special_manoeuvre_indicator}</td>
+                <td>${s.true_heading}</td>
+                <td>${s.user_id}</td>
+                <td>${s.valid}</td>
+                <td>${s.time_utc}</td>
+
+            `;
+
+
+        }
+
+        // Function to populate SAR images
+
+
+        // Handle emergency email form submission
+        document.getElementById('email-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const to = document.getElementById('email-to').value;
+            const subject = document.getElementById('email-subject').value;
+            const body = document.getElementById('email-body').value;
+
+            // Here you would typically send this data to your server
+            console.log(`Sending email to ${to} with subject: ${subject}`);
+            alert("Emergency email sent!");
+
+            // Clear the form
+            this.reset();
+        });
+
+        // Initialize the page
+        window.onload = function () {
+            populateShipTables();
+
+        };
+    </script>
+</body>
+
+</html>

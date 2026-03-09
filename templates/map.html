@@ -1,0 +1,772 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/@joergdietrich/leaflet.terminator"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+    <script
+        src="https://cdnjs.cloudflare.com/ajax/libs/moment-timezone/0.5.33/moment-timezone-with-data.min.js"></script>
+    <script src="https://unpkg.com/@joergdietrich/leaflet.terminator"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.8.0/suncalc.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.10/css/weather-icons.min.css">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.10/css/weather-icons-wind.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.js"
+        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Roboto', Arial, sans-serif;
+            background-color: #f0f0f0;
+        }
+
+        #map {
+            height: 100vh;
+            width: 100%;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .map-controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 10px;
+            border-radius: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            gap: 10px;
+        }
+
+        .map-controls:hover {
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .map-button {
+            padding: 12px 20px;
+            background-color: #f0f0f0;
+            color: #333;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            outline: none;
+            position: relative;
+            overflow: hidden;
+        }
+        .map-button:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(120deg, transparent, rgba(255,255,255,0.6), transparent);
+            transition: all 0.5s;
+        }
+        .map-button:hover:before {
+            left: 100%;
+        }
+        .map-button:hover {
+            background-color: #e0e0e0;
+            color: #000;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .map-button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .map-button.selected {
+            background-color: #4CAF50;
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+        }
+        .map-button.selected:hover {
+            background-color: #45a049;
+        }
+        .compass {
+            position: fixed;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .compass:hover {
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .compass-rose {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="none" stroke="%23333" stroke-width="0.5"/><circle cx="50" cy="50" r="45" fill="none" stroke="%23333" stroke-width="0.5"/><path d="M50 5 L53 20 L50 18 L47 20 Z" fill="%23d32f2f"/><path d="M50 95 L53 80 L50 82 L47 80 Z" fill="%23333"/><path d="M5 50 L20 53 L18 50 L20 47 Z" fill="%23333"/><path d="M95 50 L80 53 L82 50 L80 47 Z" fill="%23333"/><line x1="50" y1="5" x2="50" y2="95" stroke="%23666" stroke-width="0.5"/><line x1="5" y1="50" x2="95" y2="50" stroke="%23666" stroke-width="0.5"/><line x1="26" y1="26" x2="74" y2="74" stroke="%23666" stroke-width="0.5"/><line x1="26" y1="74" x2="74" y2="26" stroke="%23666" stroke-width="0.5"/><text x="50" y="15" text-anchor="middle" font-size="8" font-weight="bold" fill="%23d32f2f">N</text><text x="50" y="90" text-anchor="middle" font-size="8" font-weight="bold" fill="%23333">S</text><text x="90" y="52" text-anchor="middle" font-size="8" font-weight="bold" fill="%23333">E</text><text x="10" y="52" text-anchor="middle" font-size="8" font-weight="bold" fill="%23333">W</text><text x="74" y="28" text-anchor="middle" font-size="6" fill="%23666">NE</text><text x="74" y="76" text-anchor="middle" font-size="6" fill="%23666">SE</text><text x="26" y="76" text-anchor="middle" font-size="6" fill="%23666">SW</text><text x="26" y="28" text-anchor="middle" font-size="6" fill="%23666">NW</text></svg>');
+            background-size: contain;
+            transition: transform 0.3s ease;
+        }
+
+        .compass-arrow {
+            position: absolute;
+            width: 4px;
+            height: 50%;
+            background: linear-gradient(to bottom, #d32f2f 0%, #d32f2f 50%, #333 50%, #333 100%);
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+            transition: transform 0.3s ease;
+        }
+
+        .weather-info {
+            position: fixed;
+            top: 200px;
+            left: 20px;
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            font-size: 16px;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            min-width: 280px;
+            max-width: 320px;
+            transition: all 0.3s ease;
+            font-family: 'Roboto', Arial, sans-serif;
+        }
+
+        .weather-info:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .weather-info h3 {
+            margin: 0 0 15px 0;
+            font-size: 22px;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 10px;
+            display: flex;
+            align-items: center;
+            color: #333;
+        }
+
+        .weather-info h3 i.wi {
+            font-size: 36px;
+            margin-right: 15px;
+            color: #4CAF50;
+        }
+
+        .weather-info p {
+            margin: 12px 0;
+            display: flex;
+            align-items: center;
+            color: #555;
+        }
+
+        .weather-info i.wi {
+            font-size: 24px;
+            margin-right: 15px;
+            width: 30px;
+            text-align: center;
+            color: #4CAF50;
+        }
+
+        .weather-info strong {
+            font-weight: 600;
+            color: #333;
+            margin-right: 5px;
+        }
+
+        .weather-info .location {
+            font-size: 14px;
+            color: #777;
+            margin-top: 5px;
+        }
+
+        .weather-info .temperature {
+            font-size: 28px;
+            font-weight: 700;
+            color: #4CAF50;
+        }
+
+        .weather-info .wind-info,
+        .weather-info .humidity-info,
+        .weather-info .sun-info {
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid #f0f0f0;
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+
+        .weather-info .wind-info>div,
+        .weather-info .humidity-info>div,
+        .weather-info .sun-info>div {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .weather-info .wind-info i.wi,
+        .weather-info .humidity-info i.wi,
+        .weather-info .sun-info i.wi {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        @media (max-width: 600px) {
+            .weather-info {
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+        }
+
+        .day-night-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            transition: background-color 1s ease;
+        }
+
+        #time-info {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 16px;
+            z-index: 1000;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        #time-info:hover {
+            background-color: rgba(255, 255, 255, 1);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .leaflet-interactive {
+            pointer-events: auto;
+        }
+
+        #soundModal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 400px;
+            text-align: center;
+            border-radius: 5px;
+        }
+
+        .modal-button {
+            margin: 10px;
+            padding: 10px 20px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="map"></div>
+    <div class="day-night-overlay" id="dayNightOverlay"></div>
+    <div class="map-controls">
+        <button class="map-button" onclick="zoomToLocation('gulfOfMexico')">Gulf of Mexico</button>
+        <button class="map-button" onclick="zoomToLocation('mumbaiCoast')">Mumbai Coast</button>
+    </div>
+    <button id="OilSpill">click me</button>
+    <div class="compass" id="compass">
+        <div class="compass-rose"></div>
+        <div class="compass-arrow"></div>
+    </div>
+    <div class="weather-info" id="weather-info"></div>
+    <div id="time-info"></div>
+
+    <div id="soundModal">
+        <div class="modal-content">
+            <h2>Sound Preference</h2>
+            <p>Do you want to enable sound for oil spill alerts?</p>
+            <button id="yesSound" class="modal-button">Yes</button>
+            <button id="noSound" class="modal-button">No</button>
+        </div>
+    </div>
+    {{PRList|json_script:"PR"}}
+    <script>
+
+
+        let map = createMap([27.8, -90], 6);
+
+        // Define locations
+        const locations = {
+            gulfOfMexico: { lat: 27.8, lng: -90, zoom: 6 },
+            mumbaiCoast: { lat: 19.076, lng: 72.8777, zoom: 10 }
+        };
+        // Add tile layer after setting the view
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Base layers
+        var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        var satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+        });
+
+        // Overlay layers
+        var terminator = L.terminator().addTo(map);
+
+        // Layer control
+        var baseMaps = {
+            "OpenStreetMap": osm,
+            "Satellite": satellite
+        };
+
+        var overlayMaps = {
+            "Day/Night": terminator
+        };
+
+        L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+        // Update terminator every minute
+        setInterval(function () {
+            terminator.setTime();
+        }, 60000);
+
+        // Add scale control
+        L.control.scale().addTo(map);
+
+        // Overlay layers
+
+
+        // Layer control
+
+
+        // Update terminator every minute
+
+
+        // Add scale control
+        function stimulateOilSpill() {
+
+        }
+
+        function zoomToLocation(locationName) {
+            const location = locations[locationName];
+            if (location) {
+                map.flyTo([location.lat, location.lng], location.zoom, {
+                    duration: 2,
+                    easeLinearity: 0.25
+                });
+
+                // Remove 'selected' class from all buttons
+                document.querySelectorAll('.map-button').forEach(btn => btn.classList.remove('selected'));
+
+                // Add 'selected' class to the clicked button
+                event.target.classList.add('selected');
+            }
+        }
+
+        const compassRose = document.querySelector('.compass-rose');
+        const compassArrow = document.querySelector('.compass-arrow');
+
+        function updateCompass() {
+            const center = map.getCenter();
+            const northPole = L.latLng(90, center.lng);
+
+            // Calculate bearing
+            const y = Math.sin(northPole.lng - center.lng) * Math.cos(northPole.lat);
+            const x = Math.cos(center.lat) * Math.sin(northPole.lat) -
+                Math.sin(center.lat) * Math.cos(northPole.lat) * Math.cos(northPole.lng - center.lng);
+            const bearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+
+            compassRose.style.transform = `rotate(${-bearing}deg)`;
+            compassArrow.style.transform = `translateX(-50%) rotate(${bearing}deg)`;
+        }
+
+        // Initialize compass
+
+
+        // Update compass on map move
+
+
+        // Day/Night overlay
+        var dayNightOverlay = document.getElementById('dayNightOverlay');
+
+        function updateDayNightOverlay() {
+            var center = map.getCenter();
+            var now = new Date();
+            var sunTimes = SunCalc.getTimes(now, center.lat, center.lng);
+
+            var isDaytime = now > sunTimes.sunrise && now < sunTimes.sunset;
+
+            if (isDaytime) {
+                dayNightOverlay.style.backgroundColor = 'rgba(255, 255, 200, 0.1)';
+            } else {
+                dayNightOverlay.style.backgroundColor = 'rgba(0, 0, 50, 0.2)';
+            }
+        }
+
+        // Update terminator and day/night overlay every minute
+        setInterval(function () {
+            terminator.setTime();
+            updateDayNightOverlay();
+        }, 60000);
+
+        // Initial update
+
+
+        // Update on map move
+
+
+        // Weather overlay
+        const weatherIcons = {
+            0: 'wi-day-sunny',
+            1: 'wi-day-cloudy',
+            2: 'wi-cloudy',
+            3: 'wi-cloudy',
+            45: 'wi-fog',
+            48: 'wi-fog',
+            51: 'wi-sprinkle',
+            53: 'wi-rain',
+            55: 'wi-rain',
+            61: 'wi-rain',
+            63: 'wi-rain',
+            65: 'wi-rain',
+            66: 'wi-snow',
+            67: 'wi-snow',
+            71: 'wi-snow',
+            73: 'wi-snow',
+            75: 'wi-snow',
+            77: 'wi-snow',
+            80: 'wi-showers',
+            81: 'wi-rain',
+            82: 'wi-rain',
+            85: 'wi-snow',
+            86: 'wi-snow',
+            95: 'wi-thunderstorm',
+            96: 'wi-thunderstorm',
+            99: 'wi-thunderstorm'
+        };
+
+        function getWeather(lat, lon) {
+            fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=temperature_2m,relativehumidity_2m,windspeed_10m&daily=sunrise,sunset&timezone=auto`)
+                .then(response => response.json())
+                .then(data => {
+                    const weatherInfo = document.getElementById('weather-info');
+                    const current = data.current_weather;
+                    const hourly = data.hourly;
+                    const daily = data.daily;
+                    const currentIndex = hourly.time.findIndex(time => time === current.time);
+
+                    const sunriseTime = new Date(daily.sunrise[0]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const sunsetTime = new Date(daily.sunset[0]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                    weatherInfo.innerHTML = `
+                        <h3><i class="wi ${weatherIcons[current.weathercode]}"></i> Current Weather</h3>
+                        <p class="location">Lat: ${lat.toFixed(2)}, Lon: ${lon.toFixed(2)}</p>
+                        <p class="temperature">${current.temperature.toFixed(1)}°C</p>
+                        <div class="wind-info">
+                            <div>
+                                <i class="wi wi-strong-wind"></i>
+                                <span>${current.windspeed.toFixed(1)} km/h</span>
+                            </div>
+                            <div>
+                                <i class="wi wi-wind towards-${current.winddirection}-deg"></i>
+                                <span>${current.winddirection}°</span>
+                            </div>
+                        </div>
+
+                        </div>
+                        <div class="sun-info">
+                            <div>
+                                <i class="wi wi-sunrise"></i>
+                                <span>${sunriseTime}</span>
+                            </div>
+                            <div>
+                                <i class="wi wi-sunset"></i>
+                                <span>${sunsetTime}</span>
+                            </div>
+                        </div>
+                    `;
+
+                    // Update time info
+                    updateTimeInfo(data.timezone);
+                })
+                .catch(error => console.error('Error:', error));
+
+            // Fetch air quality data
+
+        }
+
+        function updateTimeInfo(timezone) {
+            const timeInfo = document.getElementById('time-info');
+            const now = new Date();
+            const options = { timeZone: timezone, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+            timeInfo.textContent = now.toLocaleString('en-US', options);
+        }
+
+        // Update time every second
+
+
+        // Load and add markers for points of interest
+
+        // Add smooth zoom for mouse wheelF
+
+        const icon = L.icon({
+            iconUrl: "{% static 'icon6.png' %}",
+            iconSize: [10, 10], // size of the icon
+            iconAnchor: [20, 40], // point of the icon which will correspond to marker's location
+            popupAnchor: [0, -40] // point from which the popup should open relative to the iconAnchor
+        })
+
+
+
+        let oilSpillMarker;
+        let isOilSpillActive = false;
+        let audioContext = null;
+        let buzzerEnabled = false;
+
+        function showSoundPreferenceModal() {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('soundModal');
+                const yesButton = document.getElementById('yesSound');
+                const noButton = document.getElementById('noSound');
+
+                modal.style.display = 'block';
+
+                yesButton.onclick = () => {
+                    buzzerEnabled = true;
+                    modal.style.display = 'none';
+                    initAudioContext();
+                    resolve();
+                };
+
+                noButton.onclick = () => {
+                    buzzerEnabled = false;
+                    modal.style.display = 'none';
+                    resolve();
+                };
+            });
+        }
+
+        function initAudioContext() {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            // Ensure the audio context is in a running state
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        function playBuzzerSound() {
+            if (buzzerEnabled && audioContext) {
+                const oscillator = audioContext.createOscillator();
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(440, audioContext.currentTime);
+                oscillator.connect(audioContext.destination);
+                oscillator.start();
+                setTimeout(() => oscillator.stop(), 1000);
+            }
+        }
+
+
+
+        async function initializePage() {
+            await showSoundPreferenceModal();
+
+            // Add a click event listener to the document to ensure user interaction
+            document.addEventListener('click', () => {
+                if (buzzerEnabled && !audioContext) {
+                    initAudioContext();
+                }
+            }, { once: true });
+
+            // Simulate oil spill after 5 seconds
+
+        }
+        function startFlashingEffect() {
+            const overlay = document.createElement('div');
+            overlay.style.position = 'fixed';
+            overlay.style.top = '0';
+            overlay.style.left = '0';
+            overlay.style.width = '100%';
+            overlay.style.height = '100%';
+            overlay.style.backgroundColor = 'rgba(255, 0, 0, 0.5)';
+            overlay.style.zIndex = '9999';
+            overlay.style.display = 'flex';
+            overlay.style.justifyContent = 'center';
+            overlay.style.alignItems = 'center';
+            overlay.style.fontSize = '48px';
+            overlay.style.color = 'white';
+            overlay.style.fontWeight = 'bold';
+            overlay.innerHTML = 'OIL SPILL DETECTED!<br>Click anywhere to acknowledge';
+            document.body.appendChild(overlay);
+
+            oilSpillMarker = L.circle([27.80 - 0.3, -90.00 - 0.3], {
+                color: 'red',
+                fillColor: '#f03',
+                fillOpacity: 0.3,
+                radius: 50000
+            }).addTo(map);
+
+            map.eachLayer(layer => {
+                if (layer instanceof L.Marker && layer.getLatLng().equals([27.80,-90.00])) {
+                    console.log('popup');
+                    layer.setPopupContent(`<strong>Test Dummy : 234567890</strong><br><strong>Location</strong>: 27.80,-90.00<br><strong>Speed</strong>: 10 Km/hr<br><span style="color: red;"><a href="{% url 'alert' %}">Oil spill detected!</span></a>`);
+                    layer.openPopup();
+                }
+            });
+            map.setView([27.80,-90.00], 7);
+
+            let isVisible = true;
+            const flashInterval = setInterval(() => {
+                isVisible = !isVisible;
+                overlay.style.display = isVisible ? 'flex' : 'none';
+                if (isVisible) playBuzzerSound();
+            }, 1000);
+
+            let originalTitle = document.title;
+            const titleInterval = setInterval(() => {
+                document.title = document.title === originalTitle ? 'ALERT: OIL SPILL!' : originalTitle;
+            }, 1000);
+
+            function stopAlerts() {
+                document.body.removeChild(overlay);
+                clearInterval(flashInterval);
+                clearInterval(titleInterval);
+                document.title = originalTitle;
+                document.removeEventListener('click', stopAlerts);
+            }
+
+            document.addEventListener('click', stopAlerts);
+        }
+
+
+
+
+
+
+
+        function createMap(center, zoom) {
+            let map = L.map('map').setView(center, zoom);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+            return map;
+        }
+
+        function updateMarker(MF) {
+            fetch('/refresh/')
+                .then(response => response.json())
+                .then(data => {
+                    MF.clearLayers();
+
+                    // Clear existing markers
+                    data.alldata.forEach(ship => {
+                        let newLatLong = [ship.latitude, ship.longitude];
+                        L.marker(newLatLong, { icon: icon })
+                            .bindPopup(`<strong>${ship.ship_name} : ${ship.mmsi}</strong><br><strong>Location</strong>: ${parseFloat(ship.latitude).toFixed(2)}, ${parseFloat(ship.longitude).toFixed(2)}<br><strong>Speed</strong>: ${ship.sog}`)
+                            .addTo(MF);
+                    });
+                })
+                .catch(error => console.error('Error fetching ship data:', error));
+        }
+        function callpython() {
+            fetch('/callpy/')
+                .then(response => response.json())
+                .then(data => {
+                    console.log(data.isspill)
+                    if (data.isspill) {
+                        // if (!audioContext) {
+                        //   initAudioContext();
+                        //}
+                        startFlashingEffect();
+                        //playBuzzerSound();
+                    }
+                })
+                .catch(error => console.error('Error fetching ship data:', error));
+        }
+
+        document.getElementById('OilSpill').addEventListener('click',callpython);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initial view: Gulf of Mexico
+            initializePage();
+            let markerFeature = L.featureGroup().addTo(map);
+
+            updateCompass();
+            updateDayNightOverlay();
+            map.on('move', updateCompass);
+            map.on('move', updateDayNightOverlay);
+
+            // Initial ship data Lat: 27.80, Lon: -90.00
+            L.marker([27.80, -90.00], { icon: icon }).bindPopup(`<strong>Test Dummy : 234567890</strong><br><strong>Location</strong>: 27.80,-90.00<br><strong>Speed</strong>: 10`).addTo(map)
+            let ships = JSON.parse(document.getElementById('PR').textContent);
+            console.log(ships);
+            ships.forEach(ship => {
+                L.marker([ship.latitude, ship.longitude], { icon: icon })
+                    .bindPopup(`<strong>${ship.ship_name} : ${ship.mmsi}</strong><br><strong>Location</strong>: ${parseFloat(ship.latitude).toFixed(2)}, ${parseFloat(ship.longitude).toFixed(2)}<br><strong>Speed</strong>: ${ship.sog}`)
+                    .addTo(markerFeature);
+            });
+
+            setInterval(() => {
+                const center = map.getCenter();
+                getWeather(center.lat, center.lng);
+            }, 1000);
+            // Update ship markers every 5 seconds
+            setInterval(() => updateMarker(markerFeature), 5000);
+        });
+
+    </script>
+
+
+</body>
+
+</html>
